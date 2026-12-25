@@ -113,11 +113,13 @@ jobs:
       - name: Install build dependencies
         if: steps.media.outputs.cache-hit != 'true'
         run: |
+          pip3 install --upgrade nbconvert &
+          pip_pid=$!
           if ! command -v convert >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends imagemagick
           fi
-          pip3 install --upgrade nbconvert
+          wait "$pip_pid"
       - name: Configure Jekyll
         shell: ruby {0}
         env:
@@ -144,13 +146,14 @@ jobs:
           File.write("_config.yml", config.to_yaml)
       - name: Build site
         run: |
+          npm install -g --no-audit --no-fund purgecss &
+          npm_pid=$!
           JEKYLL_ENV=production bundle exec jekyll build
+          wait "$npm_pid"
           # GitHub Pages should serve the generated site without running Jekyll again.
           touch _site/.nojekyll
       - name: Purge unused CSS 🧹
-        run: |
-          npm install -g purgecss
-          purgecss -c purgecss.config.js
+        run: purgecss -c purgecss.config.js
       - name: Deploy 🚀
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4
