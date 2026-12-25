@@ -63,6 +63,10 @@ on:
       - "!README.md"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -90,12 +94,15 @@ jobs:
           valueFile: "_config.yml"
           propertyPath: "giscus.repo"
           value: ${{ github.repository }}
-      - name: Install and Build 🔧
+      - name: Install build dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y imagemagick
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends imagemagick
+          fi
           pip3 install --upgrade nbconvert
-          export JEKYLL_ENV=production
-          bundle exec jekyll build
+      - name: Build site
+        run: JEKYLL_ENV=production bundle exec jekyll build
       - name: Purge unused CSS 🧹
         run: |
           npm install -g purgecss
