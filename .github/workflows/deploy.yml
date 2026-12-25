@@ -82,12 +82,14 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - name: Identify media inputs
+      - name: Identify asset inputs
         id: inputs
         run: |
           # Tree IDs also change when an image is renamed.
           media=$(git ls-tree HEAD -- assets/img assets/jupyter _config.yml Gemfile Gemfile.lock requirements.txt | git hash-object --stdin)
+          scripts=$(git ls-tree HEAD -- assets/js _config.yml Gemfile Gemfile.lock | git hash-object --stdin)
           echo "media=$media" >> "$GITHUB_OUTPUT"
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
       - name: Cache generated WebP images and notebook HTML
         id: media
         uses: actions/cache@v4
@@ -96,6 +98,12 @@ jobs:
             _site/assets/img/**/*.webp
             _site/assets/jupyter/**/*.ipynb.html
           key: media-v1-${{ runner.os }}-${{ steps.inputs.outputs.media }}
+      - name: Cache minified JavaScript
+        id: scripts
+        uses: actions/cache@v4
+        with:
+          path: _site/assets/js/**/*.js
+          key: js-v1-${{ runner.os }}-${{ steps.inputs.outputs.scripts }}
       - name: Setup Python 🐍
         if: steps.media.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
@@ -114,6 +122,7 @@ jobs:
         shell: ruby {0}
         env:
           MEDIA_CACHE_HIT: ${{ steps.media.outputs.cache-hit }}
+          JS_CACHE_HIT: ${{ steps.scripts.outputs.cache-hit }}
         run: |
           require "yaml"
           config = YAML.load_file("_config.yml")
@@ -123,6 +132,14 @@ jobs:
             config["imagemagick"]["input_directories"] = []
             config["exclude"].concat(Dir.glob("assets/jupyter/**/*.ipynb"))
             config["keep_files"].concat(%w[assets/img assets/jupyter])
+          end
+          if ENV["JS_CACHE_HIT"] == "true"
+            # Only reuse static files. Render Liquid and search data on every build.
+            scripts = Dir.glob("assets/js/**/*.js").select do |path|
+              File.file?("_site/#{path}") && File.binread(path, 3) != "---"
+            end
+            config["exclude"].concat(scripts)
+            config["keep_files"].concat(scripts)
           end
           File.write("_config.yml", config.to_yaml)
       - name: Build site
