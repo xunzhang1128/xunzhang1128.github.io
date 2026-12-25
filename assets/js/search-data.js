@@ -76,8 +76,8 @@ ninja.data = [{
           section: "News",},{id: "news-i-received-the-2026-university-level-first-class-scholarship",
           title: 'I received the 2026 University-Level First-Class Scholarship! 🍁',
           description: "",
-          section: "News",},{id: "news-our-work-second-look-prompting-has-been-accepted-to-iclr-2027",
-          title: 'Our work Second-Look Prompting has been accepted to ICLR 2027! 🎉',
+          section: "News",},{id: "news-our-work-second-look-prompting-is-accepted-by-iclr-2027-️",
+          title: 'Our work Second-Look Prompting is accepted by ICLR 2027! 🖼️',
           description: "",
           section: "News",},{
         id: 'social-email',
