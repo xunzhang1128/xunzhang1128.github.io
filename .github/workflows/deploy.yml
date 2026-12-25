@@ -82,27 +82,54 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
+      - name: Identify media inputs
+        id: inputs
+        run: |
+          # Tree IDs also change when an image is renamed.
+          media=$(git ls-tree HEAD -- assets/img assets/jupyter _config.yml Gemfile Gemfile.lock requirements.txt | git hash-object --stdin)
+          echo "media=$media" >> "$GITHUB_OUTPUT"
+      - name: Cache generated WebP images and notebook HTML
+        id: media
+        uses: actions/cache@v4
+        with:
+          path: |
+            _site/assets/img/**/*.webp
+            _site/assets/jupyter/**/*.ipynb.html
+          key: media-v1-${{ runner.os }}-${{ steps.inputs.outputs.media }}
       - name: Setup Python 🐍
+        if: steps.media.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: "pip" # caching pip dependencies
-      - name: Update _config.yml ⚙️
-        uses: fjogeleit/yaml-update-action@main
-        with:
-          commitChange: false
-          valueFile: "_config.yml"
-          propertyPath: "giscus.repo"
-          value: ${{ github.repository }}
+          cache: "pip"
       - name: Install build dependencies
+        if: steps.media.outputs.cache-hit != 'true'
         run: |
           if ! command -v convert >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends imagemagick
           fi
           pip3 install --upgrade nbconvert
+      - name: Configure Jekyll
+        shell: ruby {0}
+        env:
+          MEDIA_CACHE_HIT: ${{ steps.media.outputs.cache-hit }}
+        run: |
+          require "yaml"
+          config = YAML.load_file("_config.yml")
+          config["giscus"]["repo"] = ENV.fetch("GITHUB_REPOSITORY")
+          if ENV["MEDIA_CACHE_HIT"] == "true"
+            # Keep responsive srcsets in HTML but skip conversion of restored files.
+            config["imagemagick"]["input_directories"] = []
+            config["exclude"].concat(Dir.glob("assets/jupyter/**/*.ipynb"))
+            config["keep_files"].concat(%w[assets/img assets/jupyter])
+          end
+          File.write("_config.yml", config.to_yaml)
       - name: Build site
-        run: JEKYLL_ENV=production bundle exec jekyll build
+        run: |
+          JEKYLL_ENV=production bundle exec jekyll build
+          # GitHub Pages should serve the generated site without running Jekyll again.
+          touch _site/.nojekyll
       - name: Purge unused CSS 🧹
         run: |
           npm install -g purgecss
