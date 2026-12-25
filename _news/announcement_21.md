@@ -5,4 +5,4 @@ inline: true
 related_posts: false
 ---
 
-Our work [Second-Look Prompting](https://second-look-vlm.com/) has been accepted to ICLR 2027! 🖼️
+Our work [Second-Look Prompting](https://second-look-vlm.com/) is accepted by ICLR 2027! 🖼️
