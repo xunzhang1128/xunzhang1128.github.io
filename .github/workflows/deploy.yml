@@ -140,6 +140,8 @@ jobs:
             scripts = Dir.glob("assets/js/**/*.js").select do |path|
               File.file?("_site/#{path}") && File.binread(path, 3) != "---"
             end
+            # Excludes are prefix matches, so a cached foo.js must not hide foo.js.map.
+            config["include"] << "*.js.map"
             config["exclude"].concat(scripts)
             config["keep_files"].concat(scripts)
           end
